@@ -52,8 +52,8 @@ Tayronuk-File-Sorter/
 
 1.  **Clone the repository**
     ```bash
-    git clone [https://github.com/tayronuk/Tayronuk-File-Sorter.git](https://github.com/tayronuk/Tayronuk-File-Sorter.git)
-    cd Tayronuk-File-Sorter
+    git clone https://github.com/tayronuk/tayronuk-File-Sorter.git
+    cd tayronuk-File-Sorter
     ```
 
 2.  **Run the script**
@@ -63,7 +63,7 @@ Tayronuk-File-Sorter/
 
 ## ⚙️ Configuration (Pro Tip)
 
-By default, the script sorts the `example` folder. To sort your **real Downloads folder**, edit `main.py`:
+By default, the script sorts a folder named `example` next to `main.py`. The folder is not in the repository: create it and put some files in it before the first run, otherwise the script prints `[ERROR] Folder not found: example`. To sort your **real Downloads folder**, edit `main.py`:
 
 ```python
 # --- CONFIGURATION ---
