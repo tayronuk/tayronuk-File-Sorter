@@ -1,5 +1,7 @@
 # Downloads File Sorter
 
+[Türkçe](README.tr.md)
+
 [![tests](https://github.com/tayronuk/downloads-file-sorter/actions/workflows/tests.yml/badge.svg)](https://github.com/tayronuk/downloads-file-sorter/actions/workflows/tests.yml)
 
 Cleans up a messy Downloads folder. It moves files into subfolders by type, shows you the plan first if you want, and can undo the last run. One Python file, nothing to install.
