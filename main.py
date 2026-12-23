@@ -1,74 +1,127 @@
-import os
+"""Sort the files in a folder into subfolders by type."""
+import argparse
+import json
 import shutil
+import sys
+from pathlib import Path
 
-# --- CONFIGURATION ---
-# TARGET_FOLDER: The folder name you want to organize. 
-# It must be in the same directory as this script.
-TARGET_FOLDER = "example"
-# PRO TIP: Uncomment the line below to sort your real Downloads folder!
-# TARGET_FOLDER = os.path.join(os.path.expanduser("~"), "Downloads")
+LOG_NAME = ".file-sorter-log.json"
+OTHER = "Others"
 
-# Define file types and their extensions
 EXTENSIONS = {
     "Images": [".jpg", ".jpeg", ".png", ".gif", ".bmp", ".svg", ".webp", ".heic"],
     "Documents": [".pdf", ".docx", ".doc", ".txt", ".xlsx", ".pptx", ".csv", ".md"],
     "Videos": [".mp4", ".mkv", ".flv", ".avi", ".mov", ".wmv"],
     "Music": [".mp3", ".wav", ".aac", ".flac"],
     "Archives": [".zip", ".rar", ".7z", ".tar", ".gz"],
-    "Executables": [".exe", ".msi", ".bat", ".sh", ".apk", ".iso"]
+    "Executables": [".exe", ".msi", ".bat", ".sh", ".apk", ".iso"],
 }
 
-def create_folders():
-    for folder_name in EXTENSIONS.keys():
-        folder_path = os.path.join(TARGET_FOLDER, folder_name)
-        if not os.path.exists(folder_path):
-            os.makedirs(folder_path)
-    
-    others_path = os.path.join(TARGET_FOLDER, "Others")
-    if not os.path.exists(others_path):
-        os.makedirs(others_path)
+# Half-finished downloads would break if they were moved.
+SKIP = {".crdownload", ".part", ".tmp", ".download"}
 
-def sort_files():
-    if not os.path.exists(TARGET_FOLDER):
-        print(f"[ERROR] Folder not found: {TARGET_FOLDER}")
-        return
 
-    files = os.listdir(TARGET_FOLDER)
-    moved_count = 0
+def category(path):
+    for name, extensions in EXTENSIONS.items():
+        if path.suffix.lower() in extensions:
+            return name
+    return OTHER
 
-    print(f"--- TAYRONUK FILE SORTER STARTED ---")
-    print(f"Target: {TARGET_FOLDER}")
 
-    for filename in files:
-        file_path = os.path.join(TARGET_FOLDER, filename)
+def free_name(target, taken=()):
+    """Return target, or 'name (1).ext' and so on if that name is in use."""
+    candidate, number = target, 1
+    while candidate.exists() or candidate in taken:
+        candidate = target.with_name(f"{target.stem} ({number}){target.suffix}")
+        number += 1
+    return candidate
 
-        if os.path.isdir(file_path):
+
+def plan(folder):
+    moves = []
+    taken = set()
+    script = Path(__file__).resolve()
+    for path in sorted(folder.iterdir()):
+        if not path.is_file() or path.name.startswith(".") or path.name == "desktop.ini":
             continue
-        
-        if filename == "main.py":
+        if path.suffix.lower() in SKIP or path.resolve() == script:
             continue
+        target = free_name(folder / category(path) / path.name, taken)
+        taken.add(target)
+        moves.append((path, target))
+    return moves
 
-        file_ext = os.path.splitext(filename)[1].lower()
-        moved = False
 
-        for folder_name, extensions in EXTENSIONS.items():
-            if file_ext in extensions:
-                destination = os.path.join(TARGET_FOLDER, folder_name, filename)
-                shutil.move(file_path, destination)
-                print(f"[MOVED] {filename} -> {folder_name}/")
-                moved = True
-                moved_count += 1
-                break
-        
-        if not moved:
-            destination = os.path.join(TARGET_FOLDER, "Others", filename)
-            shutil.move(file_path, destination)
-            print(f"[OTHER] {filename} -> Others/")
-            moved_count += 1
+def sort_folder(folder):
+    done = []
+    try:
+        for source, target in plan(folder):
+            target.parent.mkdir(exist_ok=True)
+            try:
+                shutil.move(source, target)
+            except OSError as error:
+                print(f"skipped {source.name}: {error}", file=sys.stderr)
+                continue
+            done.append([source.name, target.relative_to(folder).as_posix()])
+            print(f"{source.name} -> {target.parent.name}/{target.name}")
+    finally:
+        if done:
+            text = json.dumps(done, ensure_ascii=False, indent=1)
+            (folder / LOG_NAME).write_text(text, encoding="utf-8")
+    return len(done)
 
-    print(f"--- COMPLETED ---")
-    print(f"Total Files Moved: {moved_count}")
+
+def undo(folder):
+    log = folder / LOG_NAME
+    if not log.exists():
+        return 0
+    count = 0
+    left = []
+    for name, moved_to in json.loads(log.read_text(encoding="utf-8")):
+        current = folder / moved_to
+        if not current.exists():
+            print(f"skipped {moved_to}: it is not there any more", file=sys.stderr)
+            continue
+        try:
+            shutil.move(current, free_name(folder / name))
+        except OSError as error:
+            print(f"skipped {moved_to}: {error}", file=sys.stderr)
+            left.append([name, moved_to])
+            continue
+        count += 1
+        try:
+            current.parent.rmdir()  # only works when the folder is empty
+        except OSError:
+            pass
+    if left:
+        log.write_text(json.dumps(left, ensure_ascii=False, indent=1), encoding="utf-8")
+    else:
+        log.unlink()
+    return count
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("folder", nargs="?", type=Path, default=Path.home() / "Downloads",
+                        help="folder to sort (default: your Downloads folder)")
+    parser.add_argument("--dry-run", action="store_true", help="show what would move, change nothing")
+    parser.add_argument("--undo", action="store_true", help="put the files from the last run back")
+    args = parser.parse_args(argv)
+
+    folder = args.folder.expanduser()
+    if not folder.is_dir():
+        parser.error(f"folder not found: {folder}")
+
+    if args.undo:
+        print(f"{undo(folder)} files put back")
+    elif args.dry_run:
+        moves = plan(folder)
+        for source, target in moves:
+            print(f"{source.name} -> {target.parent.name}/{target.name}")
+        print(f"{len(moves)} files would move, nothing changed")
+    else:
+        print(f"{sort_folder(folder)} files moved")
+
 
 if __name__ == "__main__":
-    create_folders()
-    sort_files()
+    main()

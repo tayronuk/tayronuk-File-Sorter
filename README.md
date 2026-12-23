@@ -1,28 +1,36 @@
-# Tayronuk File Sorter
+# Downloads File Sorter
 
-A Python script that sorts the files in a folder into subfolders by type: Images, Documents, Videos, Music, Archives, Executables and Others. Handy for a messy Downloads folder.
+[![tests](https://github.com/tayronuk/downloads-file-sorter/actions/workflows/tests.yml/badge.svg)](https://github.com/tayronuk/downloads-file-sorter/actions/workflows/tests.yml)
+
+Cleans up a messy Downloads folder. It moves files into subfolders by type, shows you the plan first if you want, and can undo the last run. One Python file, nothing to install.
+
+![Preview, sort and undo](docs/demo.png)
 
 ## Usage
 
-You only need Python 3.
+You need Python 3.9 or newer.
 
 ```bash
-git clone https://github.com/tayronuk/tayronuk-File-Sorter.git
-cd tayronuk-File-Sorter
-python main.py
+git clone https://github.com/tayronuk/downloads-file-sorter.git
+cd downloads-file-sorter
+python main.py --dry-run
 ```
 
-By default it sorts a folder called `example` next to the script and creates it if it isn't there. Put some files in it and run the script again to try it.
+That only prints what would move. Remove `--dry-run` to sort for real.
 
-To sort your real Downloads folder, change this line in `main.py`:
+| Command | What it does |
+|---|---|
+| `python main.py` | Sort your Downloads folder |
+| `python main.py D:\Stuff` | Sort another folder |
+| `python main.py --dry-run` | Show the plan, change nothing |
+| `python main.py --undo` | Put the files from the last run back |
 
-```python
-TARGET_FOLDER = os.path.join(os.path.expanduser("~"), "Downloads")
-```
+## Good to know
 
-Files are moved, not copied, and there is no undo. Folders inside the target folder are left alone.
-
-To add a file type, edit the `EXTENSIONS` list at the top of `main.py`.
+- Nothing gets overwritten. If `photo.jpg` is already there, the new one becomes `photo (1).jpg`.
+- Folders, hidden files and unfinished downloads stay where they are.
+- Undo only remembers the last run. The list is kept in `.file-sorter-log.json` inside the folder.
+- To add a file type, edit `EXTENSIONS` at the top of `main.py`.
 
 ## License
 
